@@ -1,0 +1,36 @@
+# Configuration reference. The application is dependency-free and reads these
+# values from environment variables (or equivalent command-line flags); this
+# YAML is intentionally documentation, not a file parsed at runtime.
+instance:
+  id: openclaw-local                 # INSTANCE_ID
+  name: Local OpenClaw               # INSTANCE_NAME
+  environment: development           # INSTANCE_ENVIRONMENT
+
+ui:
+  host: 127.0.0.1                    # UI_HOST
+  port: 7788                         # UI_PORT
+  allowedOrigins: []                 # ALLOWED_ORIGINS, comma-separated
+
+ingestion:
+  otlp:
+    enabled: true                    # OTLP_ENABLED
+    host: 127.0.0.1                  # OTLP_HOST
+    port: 4318                       # OTLP_PORT
+    maxRequestBytes: 4194304         # MAX_REQUEST_BYTES
+    rateLimitRequests: 120           # RATE_LIMIT_REQUESTS
+    rateLimitWindowMs: 60000         # RATE_LIMIT_WINDOW_MS
+  logs:
+    enabled: true                    # OPENCLAW_LOGS_ENABLED
+    command: openclaw                # OPENCLAW_CMD
+  transcripts:
+    enabled: true                    # TRANSCRIPTS_ENABLED
+    paths: ["/home/user/.openclaw"]  # TRANSCRIPT_PATHS, comma-separated
+
+privacy:
+  payloadVisibility: redacted        # metadata | redacted | full
+
+storage:
+  historyFile: ./.openclaw-live-history.jsonl
+  historyMaxEvents: 20000
+  historyMaxBytes: 52428800
+  liveRetentionMs: 600000

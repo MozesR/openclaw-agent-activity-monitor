@@ -1,0 +1,843 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OpenClaw Observability · live sequence</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+
+<style>
+:root{
+  --field:#071019;--field-2:#0B1621;--panel:#0D1A25;--panel-2:#102230;
+  --rule:#233747;--rule-soft:#172A38;--ink:#E8F0F6;--ink-dim:#9DB0BE;--ink-faint:#607888;
+  --c-root:#F2B84B;--c-agent:#3B9BFF;--c-tool:#9A67F2;--c-model:#66C94F;
+  --c-channel:#4FC3F7;--c-loss:#FF646E;--c-ok:#63D06F;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;--sans:"IBM Plex Sans",system-ui,-apple-system,sans-serif;
+}
+*{box-sizing:border-box} html,body{height:100%;margin:0}
+body{background:var(--field);color:var(--ink);font-family:var(--sans);font-size:14px;overflow:hidden;-webkit-font-smoothing:antialiased}
+.app{height:100%;display:grid;grid-template-columns:1fr 340px;grid-template-rows:56px 52px 1fr;grid-template-areas:"head head" "bar bar" "stage side"}
+header{grid-area:head;display:flex;align-items:center;gap:18px;padding:0 16px;border-bottom:1px solid var(--rule-soft);background:#08131d}
+.mark{font-weight:600;font-size:15px;letter-spacing:-.01em}.mark span{color:var(--c-agent)}
+.crumb{font-family:var(--mono);font-size:12px;color:var(--ink-dim)}.crumb b{color:var(--ink);font-weight:500}
+.conn{display:flex;align-items:center;gap:7px;font-family:var(--mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--c-loss)}.dot.on{background:var(--c-ok);box-shadow:0 0 9px rgba(99,208,111,.7)}
+.badges{display:flex;gap:6px;margin-left:auto}.badge{font-family:var(--mono);font-size:9px;letter-spacing:.1em;text-transform:uppercase;padding:4px 8px;border:1px solid var(--rule);border-radius:5px;color:var(--ink-faint)}.badge.live{color:var(--c-ok);border-color:rgba(99,208,111,.5)}
+.instance-select{min-width:170px}.trace-select{min-width:220px}.summary-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}.summary-card{border:1px solid var(--rule-soft);border-radius:7px;padding:8px;background:#08131d}.summary-card b{display:block;font-family:var(--mono);font-size:15px}.summary-card span{font-size:9px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:.08em}.phase{padding:8px 0;border-bottom:1px solid var(--rule-soft)}.phase:last-child{border-bottom:0}.phase-h{display:flex;justify-content:space-between;gap:8px;font-size:11px}.phase-bar{height:6px;background:#0b1b27;border-radius:4px;margin-top:6px;overflow:hidden}.phase-bar i{display:block;height:100%;background:var(--c-agent)}.check{display:flex;gap:7px;padding:5px 0;font-size:10px;color:var(--ink-dim)}.check strong{margin-left:auto}.check.ok strong{color:var(--c-ok)}.check.warn strong{color:var(--c-root)}.check.bad strong{color:var(--c-loss)}.bar{grid-area:bar;display:flex;align-items:center;gap:8px;padding:8px 14px;border-bottom:1px solid var(--rule-soft);background:var(--field-2)}
+button,select,input[type=search]{font-family:var(--sans);font-size:12px;color:var(--ink-dim);background:#0A1721;border:1px solid var(--rule);border-radius:7px;padding:7px 10px;cursor:pointer;transition:.14s}
+button{text-transform:none}button:hover,select:hover{color:var(--ink);border-color:#3D6177}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--c-agent);outline-offset:2px}button.on{color:var(--ink);background:#153550;border-color:#2F78AE}.danger.on{background:#4A2027;border-color:var(--c-loss)}
+select{max-width:210px}select option{background:var(--field-2);color:var(--ink)}input[type=search]{cursor:text;min-width:190px;color:var(--ink)}input[type=search]::placeholder{color:var(--ink-faint)}
+.sep{width:1px;height:22px;background:var(--rule);margin:0 3px}.grow{flex:1}.count{font-family:var(--mono);font-size:10px;color:var(--ink-faint);white-space:nowrap}
+.stage{grid-area:stage;display:grid;grid-template-rows:minmax(280px,1fr) 250px;min-width:0;min-height:0;background:var(--field)}
+.sequence-panel,.waterfall-panel{min-width:0;min-height:0;border-bottom:1px solid var(--rule-soft)}
+.panel-title{height:42px;display:flex;align-items:center;justify-content:space-between;padding:0 15px;border-bottom:1px solid var(--rule-soft);background:#0A1721}
+.panel-title h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}.panel-title span{font-size:11px;color:var(--ink-faint)}
+#flat{height:calc(100% - 42px);overflow:auto;background:#09151f}#hdr{position:sticky;top:0;z-index:3;background:#09151f;box-shadow:0 1px 0 var(--rule-soft)}#hdr svg,#body svg{display:block}#body{padding-bottom:38px}.empty{padding:70px 30px;color:var(--ink-faint);text-align:center}
+#flat .lf,#flat .expand{cursor:pointer}#flat .lf:hover rect{stroke-width:2.4}.waterfall-panel{background:#08131d}.waterfall-wrap{height:calc(100% - 42px);overflow:auto;padding:8px 14px 14px}.wf-row{display:grid;grid-template-columns:170px 70px 1fr;gap:10px;align-items:center;height:34px;border-bottom:1px solid rgba(35,55,71,.55)}.wf-name{font-size:11px;color:var(--ink-dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wf-duration{font-family:var(--mono);font-size:10px;color:var(--ink-faint)}.wf-track{height:14px;position:relative;border-left:1px solid var(--rule);border-right:1px solid var(--rule);background:repeating-linear-gradient(90deg,transparent 0,transparent calc(20% - 1px),rgba(35,55,71,.5) 20%)}.wf-bar{position:absolute;top:2px;height:10px;border-radius:3px;min-width:3px;opacity:.9}.wf-empty{padding:40px;text-align:center;color:var(--ink-faint)}
+aside{grid-area:side;border-left:1px solid var(--rule-soft);background:#09151f;overflow-y:auto;padding:0 14px 26px}.side-head{height:42px;display:flex;align-items:center;border-bottom:1px solid var(--rule-soft);margin:0 -14px 14px;padding:0 14px;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;background:#0A1721}.sec{margin-bottom:18px}.sec-t{font-family:var(--mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink-faint);margin:0 0 8px;padding-bottom:6px;border-bottom:1px solid var(--rule-soft)}
+.detail-title{display:flex;gap:10px;align-items:flex-start;margin-bottom:12px}.event-no{width:27px;height:27px;border:1px solid var(--c-root);border-radius:50%;display:grid;place-items:center;color:var(--c-root);font-family:var(--mono);font-size:11px}.detail-title b{font-size:14px}.status-pill{margin-left:auto;border:1px solid #2F78AE;color:var(--c-agent);padding:3px 7px;border-radius:5px;font-size:10px}.detail-grid{display:grid;grid-template-columns:86px 1fr;gap:7px 10px;font-size:11px}.detail-grid dt{color:var(--ink-faint)}.detail-grid dd{margin:0;color:var(--ink);word-break:break-word}.payload-preview{padding:9px;background:#08131d;border:1px solid var(--rule-soft);border-radius:6px;font-family:var(--mono);font-size:10px;line-height:1.5;color:var(--ink-dim);max-height:130px;overflow:auto;white-space:pre-wrap}
+.status{font-size:11px;line-height:1.5;color:var(--ink-dim)}.status div{display:flex;gap:8px;padding:3px 0}.status i{width:8px;height:8px;border-radius:50%;margin-top:4px;background:var(--rule)}.status i.on{background:var(--c-ok)}.status i.warn{background:var(--c-loss)}.status code{font-family:var(--mono);font-size:10px;color:var(--c-agent)}
+.cards{display:grid;gap:7px}.card{border:1px solid var(--rule-soft);border-radius:7px;padding:8px 9px;cursor:pointer}.card:hover{border-color:var(--rule)}.card.sel{border-color:#2F78AE;background:rgba(59,155,255,.06)}.card-h{display:flex;align-items:flex-start;gap:8px;margin-bottom:6px}.sw{width:8px;height:8px;border-radius:50%;margin-top:4px}.card-h b{font-weight:500;font-size:11px;word-break:break-word}.card-h em{font-style:normal;margin-left:auto;font-family:var(--mono);font-size:8px;color:var(--ink-faint);text-transform:uppercase}.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:2px 10px}.metrics div{display:flex;justify-content:space-between;font-size:10px}.metrics dt{color:var(--ink-faint)}.metrics dd{margin:0;font-family:var(--mono)}.metrics dd.bad{color:var(--c-loss)}
+.modal{position:fixed;inset:0;background:rgba(3,8,12,.82);display:none;z-index:60;align-items:center;justify-content:center;padding:24px}.modal.on{display:flex}.modal-box{background:var(--field-2);border:1px solid var(--rule);border-radius:8px;width:min(900px,100%);max-height:84vh;display:flex;flex-direction:column}.modal-box header{display:flex;align-items:center;gap:14px;padding:14px 18px;border-bottom:1px solid var(--rule-soft);background:transparent}.modal-box header span{font-family:var(--mono);font-size:11px;color:var(--c-root);flex:1}.modal-box footer{display:flex;align-items:center;gap:12px;padding:12px 18px;border-top:1px solid var(--rule-soft)}.modal-box footer span{flex:1;font-size:11px;color:var(--ink-faint);font-family:var(--mono)}#m-meta{padding:10px 18px;border-bottom:1px solid var(--rule-soft);font-family:var(--mono);font-size:11px;color:var(--ink-dim)}#m-body{margin:0;padding:18px;overflow:auto;flex:1;font-family:var(--mono);font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-word}
+@media(max-width:980px){.app{grid-template-columns:1fr;grid-template-rows:56px auto 62vh auto;grid-template-areas:"head" "bar" "stage" "side"}aside{border-left:none;border-top:1px solid var(--rule-soft)}.stage{grid-template-rows:minmax(280px,1fr) 220px}.bar{flex-wrap:wrap}.badges{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="app">
+  <header>
+    <div class="mark">OpenClaw <span>Observability</span></div>
+    <div class="crumb">Traces &nbsp;›&nbsp; <b id="trace-name">Live activity</b></div>
+    <div class="conn"><span class="dot" id="dot"></span><span id="connlabel">connecting</span></div>
+    <div class="badges"><span class="badge" id="b-log">log</span><span class="badge" id="b-otlp">otlp</span><span class="badge" id="b-txt">transcripts</span></div>
+  </header>
+  <div class="bar">
+    <select id="instance" class="instance-select" title="Select an OpenClaw instance"><option value="all">All instances</option></select><select id="trace" class="trace-select" title="Select a trace or business case"><option value="all">All traces</option></select><select id="scope" title="Limit the diagram to one agent or session"></select>
+    <input type="search" id="q" placeholder="Search events…  (/)" autocomplete="off">
+    <button id="errs" class="danger">Failures</button><div class="sep"></div>
+    <button id="w30">30 sec</button><button id="w120" class="on">2 min</button><button id="w600">10 min</button><div class="sep"></div>
+    <button id="pause">Pause</button><select id="view"><option value="architecture">Architecture view</option><option value="business">Business view</option><option value="engineering">Engineering view</option></select><select id="privacy"><option value="metadata">Metadata only</option><option value="redacted" selected>Redacted content</option><option value="full">Full content</option></select><button id="content" class="on">Payloads</button><button id="export">Export SVG</button>
+    <div class="grow"></div><span class="count" id="count"></span>
+  </div>
+  <main class="stage">
+    <section class="sequence-panel"><div class="panel-title"><h2>Live sequence diagram</h2><span>Real-time message flow between agents and services</span></div><div id="flat"><div id="hdr"></div><div id="body"><div class="empty">Waiting for activity.</div></div></div></section>
+    <section class="waterfall-panel"><div class="panel-title"><h2>Execution timeline · waterfall</h2><span id="wf-summary">Waiting for spans</span></div><div class="waterfall-wrap" id="waterfall"><div class="wf-empty">No execution activity yet.</div></div></section>
+  </main>
+  <aside>
+    <div class="side-head">Event details</div>
+    <section class="sec" id="event-detail"><div class="status">Select an interaction in the sequence diagram to inspect its metadata and payload.</div></section>
+    <div class="sec"><h2 class="sec-t">Trace summary</h2><div class="summary-grid" id="trace-summary"></div></div><div class="sec"><h2 class="sec-t">Process phases</h2><div id="phases" class="status"></div></div><div class="sec"><h2 class="sec-t">Architecture assurance</h2><div id="assurance" class="status"></div></div><div class="sec"><h2 class="sec-t">Connection status</h2><div class="status" id="status"></div></div>
+    <div class="sec"><h2 class="sec-t">Agent status</h2><div class="cards" id="agents"></div></div>
+    <div class="sec"><h2 class="sec-t">Tools and models</h2><div class="cards" id="tools"></div></div>
+  </aside>
+  <div class="modal" id="modal"><div class="modal-box"><header><span id="m-type"></span><button id="m-close">Close</button></header><div id="m-meta"></div><pre id="m-body"></pre><footer><span id="m-note"></span><button id="m-copy">Copy</button></footer></div></div>
+</div>
+
+<script>
+/* ============================================================
+   Dark chrome, light paper for the diagram itself.
+   ============================================================ */
+const P = {
+  paper:'#09151F', ink:'#E8F0F6', muted:'#7890A0', life:'#385163', rule:'#233747',
+  root:'#F2B84B', agent:'#3B9BFF', tool:'#9A67F2', model:'#66C94F',
+  channel:'#4FC3F7', gateway:'#7890A0', err:'#FF646E'
+};
+const ARC_KIND = {
+  delegate:'root', return:'model', tool_call:'tool', tool_result:'tool',
+  model_call:'model', model_result:'model', inbound:'channel', drop:'err',
+  prompt:'channel', reply:'agent'
+};
+const nodeColor = n => P[n.isRoot ? 'root' : n.kind] || P.agent;
+const arcColor  = m => m.err ? P.err : (P[ARC_KIND[m.type]] || P.gateway);
+const DASHED = new Set(['return','tool_result','model_result','reply']);
+
+const COLW = 190, MARGIN = 104, ROW = 58, TOP_PAD = 30, HDR_H = 76, GUTTER = 70, HEAD_H = 34;
+
+let WINDOW = 120000, nowT = Date.now(), paused = false, pausedAt = 0;
+let scope = 'all', instanceScope = 'all', traceScope = 'all', query = '', errorsOnly = false, showContent = true;
+let viewMode = 'architecture', privacyMode = 'redacted';
+let selected = null, msgId = 0, sawCtx = false, firstEventAt = 0, stats = null;
+const nodes = new Map(), messages = [], sessions = new Map(), traces = new Map(), instances = new Map();
+
+const esc = t => String(t).replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&#34;',"'":'&#39;'}[c]));
+const fmt = n => !n ? '0' : n >= 1000 ? (n/1000).toFixed(1)+'k' : String(n);
+const dur = ms => ms < 1000 ? ms + 'ms' : ms < 60000 ? (ms/1000).toFixed(1) + 's'
+                : Math.floor(ms/60000) + 'm' + String(Math.round(ms%60000/1000)).padStart(2,'0');
+const fitLabel = (text, px) => {
+  const max = Math.max(7, Math.floor((px - 22) / 6.62));
+  const t = String(text);
+  return esc(t.length > max ? t.slice(0, max - 1) + '\u2026' : t);
+};
+const traceOf = e => String(e.traceId || e.session || 'live');
+const instanceOf = e => String(e.instanceId || 'local-openclaw');
+const rememberInstance = e => {
+  const id = instanceOf(e);
+  const current = instances.get(id) || { id, name: e.instanceName || id, environment: e.environment || '' };
+  if (e.instanceName) current.name = e.instanceName;
+  if (e.environment) current.environment = e.environment;
+  instances.set(id, current);
+  return id;
+};
+const phaseOf = m => {
+  if (m.type === 'inbound' || m.type === 'prompt') return '1 · Understand request';
+  if (m.type === 'model_call' || m.type === 'model_result') return '2 · Reason and plan';
+  if (m.type === 'tool_call' || m.type === 'tool_result') return '3 · Execute tools';
+  if (m.type === 'delegate' || m.type === 'return') return '4 · Coordinate agents';
+  if (m.type === 'reply') return '5 · Respond';
+  return '6 · Other activity';
+};
+const redact = value => {
+  if (privacyMode === 'metadata') return 'Content hidden by metadata-only policy';
+  let x = String(value || '(no payload recorded)');
+  if (privacyMode === 'full') return x;
+  return x.replace(/\b[A-Z]{2}\d{2}[A-Z0-9]{10,30}\b/g,'[REDACTED IBAN]')
+    .replace(/\b\d{8,18}\b/g,'[REDACTED NUMBER]')
+    .replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g,'[REDACTED EMAIL]')
+    .replace(/(token|secret|password|authorization)\s*[:=]\s*[^,\s]+/ig,'$1=[REDACTED]');
+};
+
+/* ============================================================
+   EVENTS
+   ============================================================ */
+function ensureNode(id, label, kind, parent){
+  let n = nodes.get(id);
+  if (n){ if (parent && !n.parent) n.parent = parent; return n; }
+  n = { id, label: label || id, kind: (P[kind] ? kind : 'agent'), parent: parent || null,
+        isRoot: kind === 'agent' && !parent, seq: nodes.size, depth: 0,
+        tokens:0, prompt:null, history:null, samples:[], blocks:[], block:null,
+        firstSeen:Date.now(), lastSeen:Date.now(), errors:0, calls:0,
+        usage:{input:0, output:0, cacheRead:0, cacheWrite:0, calls:0, ms:0}, models:new Set() };
+  nodes.set(id, n);
+  return n;
+}
+
+function onEvent(e){
+  if (!firstEventAt) firstEventAt = Date.now();
+  const instanceKey = rememberInstance(e);
+  switch (e.k){
+    case 'node': ensureNode(e.id, e.label, e.kind, e.parent); return;
+    case 'pulse': {
+      const n = ensureNode(e.id, e.id, 'agent', null), t = e.t || Date.now();
+      n.lastSeen = t;
+      if (n.block && t - n.block.t1 < 2200) n.block.t1 = t;
+      else { n.block = {t0:t, t1:t + 140}; n.blocks.push(n.block); }
+      return;
+    }
+    case 'span': {
+      const n = ensureNode(e.node, e.node, 'agent', null);
+      n.lastSeen = Math.max(n.lastSeen, e.t1);
+      n.blocks.push({t0:e.t0, t1:e.t1});
+      return;
+    }
+    case 'ctx': {
+      sawCtx = true;
+      const n = ensureNode(e.node, e.node, 'agent', null);
+      n.samples.push({t:e.t, tokens:e.tokens});
+      n.tokens = e.tokens;
+      if (e.prompt  != null) n.prompt = e.prompt;
+      if (e.history != null) n.history = e.history;
+      if (e.derived) n.ctxDerived = true; else n.ctxDerived = false;
+      n.lastSeen = Math.max(n.lastSeen, e.t);
+      return;
+    }
+    case 'usage': {
+      const n = ensureNode(e.node, e.node, 'agent', null), u = n.usage;
+      u.input += e.input||0; u.output += e.output||0;
+      u.cacheRead += e.cacheRead||0; u.cacheWrite += e.cacheWrite||0;
+      u.ms += e.ms||0; u.calls++;
+      if (e.model) n.models.add(e.model);
+      n.lastSeen = Math.max(n.lastSeen, e.t);
+      return;
+    }
+    case 'arc': {
+      if (!nodes.has(e.from) || !nodes.has(e.to)) return;
+      if (e.dedupe){
+        const i = messages.findIndex(m => m.dedupe === e.dedupe && Math.abs(m.t - e.t) < 4000);
+        if (i >= 0){
+          if (e.detail && !messages[i].detail){ e._id = messages[i]._id; messages[i] = e; }
+          return;
+        }
+      }
+      e._id = ++msgId;
+      e.instanceKey = instanceKey;
+      e.traceKey = `${instanceKey}::${traceOf(e)}`;
+      messages.push(e);
+      const tr = traces.get(e.traceKey) || {
+        id:e.traceKey, traceId:traceOf(e), instanceId:instanceKey,
+        first:e.t, last:e.t, count:0, errors:0
+      };
+      tr.first = Math.min(tr.first,e.t); tr.last = Math.max(tr.last,e.t); tr.count++; if(e.err) tr.errors++; traces.set(e.traceKey,tr);
+      if (e.session) sessions.set(e.session, (sessions.get(e.session)||0) + 1);
+      if (e.type === 'tool_call'){ const t = nodes.get(e.to); if (t) t.calls++; }
+      if (e.err){ const t = nodes.get(e.from); if (t) t.errors++; }
+      return;
+    }
+  }
+}
+
+/* ============================================================
+   FILTERING
+   ============================================================ */
+function visibleRows(){
+  const cut = nowT - WINDOW * 1.15;
+  let rows = messages.filter(m => m.t >= cut && nodes.has(m.from) && nodes.has(m.to));
+  if (instanceScope !== 'all') rows = rows.filter(m => m.instanceKey === instanceScope);
+  if (traceScope !== 'all') rows = rows.filter(m => m.traceKey === traceScope);
+
+  if (scope.startsWith('n:')){
+    const id = scope.slice(2);
+    rows = rows.filter(m => m.from === id || m.to === id ||
+      nodes.get(m.from)?.parent === id || nodes.get(m.to)?.parent === id);
+  } else if (scope.startsWith('s:')){
+    rows = rows.filter(m => m.session === scope.slice(2));
+  }
+  if (errorsOnly) rows = rows.filter(m => m.err);
+  if (query){
+    const q = query.toLowerCase();
+    rows = rows.filter(m =>
+      (m.label||'').toLowerCase().includes(q) ||
+      (m.detail||'').toLowerCase().includes(q) ||
+      (m.full||'').toLowerCase().includes(q) ||
+      (nodes.get(m.from)?.label||'').toLowerCase().includes(q) ||
+      (nodes.get(m.to)?.label||'').toLowerCase().includes(q));
+  }
+  return rows.sort((a, b) => a.t - b.t);
+}
+
+const depthOf = n => {
+  let d = 0, c = n, g = 0;
+  while (c && g++ < 12){
+    if (c.kind === 'tool' || c.kind === 'model'){ c = nodes.get(c.parent); continue; }
+    if (!c.parent) break;
+    const p = nodes.get(c.parent); if (!p) break;
+    d++; c = p;
+  }
+  return d;
+};
+
+/** a lifeline with nothing on it in this window is noise, so leave it out */
+function participantsFor(rows){
+  const used = new Set();
+  for (const m of rows){ used.add(m.from); used.add(m.to); }
+  const list = [...nodes.values()].filter(n => used.has(n.id));
+  list.forEach(n => n.depth = depthOf(n));
+
+  const RANKED = {channel:0, agent:1, tool:2, model:3, gateway:4};
+  const bySeq = (a, b) => a.seq - b.seq;
+  const out = [];
+  for (const d of [...new Set(list.map(n => n.depth))].sort((a,b) => a-b)){
+    const at = list.filter(n => n.depth === d);
+    out.push(...at.filter(n => n.kind === 'channel').sort(bySeq));
+    for (const a of at.filter(n => n.kind === 'agent').sort(bySeq)){
+      out.push(a);
+      out.push(...at.filter(x => (x.kind === 'tool' || x.kind === 'model') && x.parent === a.id)
+                    .sort((x, y) => RANKED[x.kind] - RANKED[y.kind] || bySeq(x, y)));
+    }
+    out.push(...at.filter(x => (x.kind === 'tool' || x.kind === 'model') &&
+              !at.some(a => a.kind === 'agent' && a.id === x.parent)).sort(bySeq));
+    out.push(...at.filter(n => n.kind === 'gateway').sort(bySeq));
+  }
+  return out;
+}
+
+/* ============================================================
+   DIAGRAM
+   ============================================================ */
+function participantSvg(n, x, y, w){
+  const c = nodeColor(n), label = fitLabel(n.label, w + 26);
+  if (n.kind === 'channel'){
+    const cy = y + 4;
+    return `<g class="lf" data-id="${esc(n.id)}">
+      <circle cx="${x}" cy="${cy}" r="6" fill="none" stroke="${c}" stroke-width="1.6"/>
+      <line x1="${x}" y1="${cy+6}" x2="${x}" y2="${cy+20}" stroke="${c}" stroke-width="1.6"/>
+      <line x1="${x-9}" y1="${cy+11}" x2="${x+9}" y2="${cy+11}" stroke="${c}" stroke-width="1.6"/>
+      <line x1="${x}" y1="${cy+20}" x2="${x-7}" y2="${cy+30}" stroke="${c}" stroke-width="1.6"/>
+      <line x1="${x}" y1="${cy+20}" x2="${x+7}" y2="${cy+30}" stroke="${c}" stroke-width="1.6"/>
+      <text x="${x}" y="${cy+44}" text-anchor="middle" fill="${P.ink}" font-size="12.5"
+        font-family="IBM Plex Sans,sans-serif">${label}</text></g>`;
+  }
+  return `<g class="lf" data-id="${esc(n.id)}">
+    <rect x="${x-w/2}" y="${y}" width="${w}" height="${HEAD_H}" rx="${n.kind==='agent'?4:1}"
+      fill="${c}" fill-opacity="0.13" stroke="${c}" stroke-width="${n.kind==='agent'?1.8:1.2}"/>
+    <text x="${x}" y="${y+HEAD_H/2+4}" text-anchor="middle" fill="${P.ink}" font-size="12.5"
+      font-family="IBM Plex Sans,sans-serif">${label}</text></g>`;
+}
+
+function buildDiagram(){
+  const rows = visibleRows();
+  const ps = participantsFor(rows);
+  if (!ps.length) return null;
+
+  const xOf = new Map(ps.map((p, i) => [p.id, MARGIN + i * COLW]));
+  const width = MARGIN * 2 + Math.max(0, ps.length - 1) * COLW + GUTTER;
+  const boxW = Math.min(COLW - 30, 148);
+
+  // idle stretches get a little air and an elapsed-time label
+  const gapExtra = ms => ms < 1200 ? 0 : Math.min(44, Math.round(Math.log10(ms/1000 + 1) * 34));
+  const rowY = []; let y = TOP_PAD;
+  rows.forEach((m, i) => { if (i) y += ROW + gapExtra(m.t - rows[i-1].t); rowY.push(y); });
+  const bodyH = (rows.length ? y : TOP_PAD) + 80 + HEAD_H;
+  const footY = bodyH - HEAD_H - 14;
+
+  const yAt = t => {
+    if (!rows.length) return TOP_PAD;
+    if (t <= rows[0].t) return rowY[0];
+    if (t >= rows[rows.length-1].t) return rowY[rowY.length-1];
+    for (let i = 0; i < rows.length - 1; i++){
+      const a = rows[i], b = rows[i+1];
+      if (t >= a.t && t <= b.t)
+        return rowY[i] + (rowY[i+1]-rowY[i]) * (b.t === a.t ? 0 : (t-a.t)/(b.t-a.t));
+    }
+    return TOP_PAD;
+  };
+
+  /* ---- pair each call with its result -------------------------------
+     Gives three things at once: how long the callee was busy, an activation
+     bar even when no span data exists, and the window in which the caller
+     was blocked rather than working. */
+  const CALLS   = new Set(['tool_call','model_call','delegate']);
+  const RESULTS = new Set(['tool_result','model_result','return']);
+  const openCalls = new Map(), pairs = [];
+  rows.forEach((m, i) => {
+    if (CALLS.has(m.type)){
+      const k = m.from + '>' + m.to;
+      if (!openCalls.has(k)) openCalls.set(k, []);
+      openCalls.get(k).push(i);
+    } else if (RESULTS.has(m.type)){
+      const q = openCalls.get(m.to + '>' + m.from);
+      if (q && q.length) pairs.push({ci:q.shift(), ri:i});
+    }
+  });
+
+  const durOf = new Map();                    // result row -> elapsed ms
+  const busy  = new Map();                    // callee id  -> [{y0,y1}]
+  const wait  = new Map();                    // caller id  -> [{y0,y1}]
+  for (const {ci, ri} of pairs){
+    const call = rows[ci], res = rows[ri];
+    durOf.set(ri, res.t - call.t);
+    const seg = {y0:rowY[ci], y1:rowY[ri]};
+    if (seg.y1 - seg.y0 < 4) continue;
+    (busy.get(call.to) || busy.set(call.to, []).get(call.to)).push(seg);
+    (wait.get(call.from) || wait.set(call.from, []).get(call.from)).push(seg);
+  }
+
+  /* overlapping activations on one lifeline get offset, as UML nests them */
+  const laneOf = segs => {
+    const ends = [];
+    segs.sort((a, b) => a.y0 - b.y0);
+    for (const s of segs){
+      let l = 0;
+      while (ends[l] !== undefined && ends[l] > s.y0 + 0.5) l++;
+      ends[l] = s.y1; s.lane = l;
+    }
+    return segs;
+  };
+
+  /* ---- turn frames: one prompt in, the work, the reply out ---- */
+  const turns = [];
+  rows.forEach((m, i) => {
+    if (m.type === 'prompt' || m.type === 'inbound'){
+      if (turns.length) turns[turns.length-1].end = i - 1;
+      turns.push({start:i, end:rows.length - 1, agent:m.to});
+    }
+  });
+
+  const head = [`<svg width="${width}" height="${HDR_H}" viewBox="0 0 ${width} ${HDR_H}" xmlns="http://www.w3.org/2000/svg">`];
+  for (const p of ps) head.push(participantSvg(p, xOf.get(p.id), 16, boxW));
+  head.push('</svg>');
+
+  const b = [`<svg width="${width}" height="${bodyH}" viewBox="0 0 ${width} ${bodyH}" xmlns="http://www.w3.org/2000/svg">`];
+  turns.forEach((t, i) => {
+    const y0 = rowY[t.start] - ROW/2 - 10, y1 = rowY[t.end] + ROW/2 + 8;
+    const a = nodes.get(t.agent);
+    const span = rows[t.end].t - rows[t.start].t;
+    const tag = `turn ${i+1}${a ? ' \u00b7 ' + a.label : ''}${span > 500 ? ' \u00b7 ' + dur(span) : ''}`;
+    const tw = tag.length * 6.1 + 18;
+    b.push(`<rect x="52" y="${y0}" width="${width-66}" height="${y1-y0}" rx="3"
+        fill="none" stroke="${P.rule}" stroke-width="1"/>
+      <path d="M 52 ${y0} h ${tw} l -9 15 h ${-(tw-9)} z" fill="#102230" stroke="${P.rule}" stroke-width="1"/>
+      <text x="61" y="${y0+11}" fill="${P.muted}" font-size="10"
+        font-family="IBM Plex Mono,monospace" letter-spacing="0.06em">${esc(tag)}</text>`);
+  });
+
+  for (const p of ps)
+    b.push(`<line x1="${xOf.get(p.id)}" y1="0" x2="${xOf.get(p.id)}" y2="${footY}"
+      stroke="${P.life}" stroke-width="1.3" stroke-dasharray="6 5"/>`);
+
+  const cut = nowT - WINDOW * 1.15;
+  for (const p of ps){
+    const x = xOf.get(p.id), c = nodeColor(p);
+    const w = 9 + (p.tokens ? Math.min(1, Math.sqrt(p.tokens/120000)) * 18 : 0);
+
+    const segs = p.blocks.filter(bl => bl.t1 >= cut)
+      .map(bl => ({y0:yAt(bl.t0), y1:Math.max(yAt(bl.t1), yAt(bl.t0) + 5)}))
+      .concat(busy.get(p.id) || []);
+    if (!segs.length) continue;
+
+    for (const s of laneOf(segs)){
+      const ox = x + s.lane * 5;             // nested calls step to the right
+      b.push(`<rect x="${ox-w/2}" y="${s.y0}" width="${w}" height="${Math.max(s.y1-s.y0, 5)}"
+        fill="${c}" fill-opacity="0.2" stroke="${c}" stroke-width="1.1"/>`);
+    }
+
+    // blocked on someone else: hollow, so waiting never looks like working
+    for (const s of (wait.get(p.id) || [])){
+      if (s.y1 - s.y0 < 10) continue;
+      b.push(`<rect x="${x-w/2+2}" y="${s.y0+2}" width="${w-4}" height="${s.y1-s.y0-4}"
+        fill="${P.paper}" fill-opacity="0.82" stroke="${c}" stroke-width="0.9"
+        stroke-dasharray="3 3"/>`);
+    }
+  }
+
+  rows.forEach((m, i) => {
+    const y = rowY[i], c = arcColor(m);
+    const dash = DASHED.has(m.type) ? ' stroke-dasharray="6 4"' : '';
+    const g = [`<g class="ms" data-id="${m._id}">`,
+      `<rect x="0" y="${y-ROW/2}" width="${width}" height="${ROW}"
+        fill="${selected === m._id ? c : '#000'}" fill-opacity="${selected === m._id ? .07 : 0}"/>`];
+
+    if (i){
+      const gap = m.t - rows[i-1].t;
+      if (gap >= 1200)
+        g.push(`<text x="10" y="${y - ROW/2 - 5}" fill="${P.muted}" font-size="10.5"
+          font-family="IBM Plex Mono,monospace">+${esc(dur(gap))}</text>`);
+    }
+    if (m.err) g.push(`<circle cx="${width-58}" cy="${y}" r="4.5" fill="${P.err}"/>`);
+
+    const took = durOf.get(i);
+    const text = (tx, span) => {
+      const l1 = fitLabel((m.label || m.type.replace('_',' ')) +
+                          (took != null ? ' \u00b7 ' + dur(took) : ''), span);
+      const l2 = m.detail ? fitLabel(m.detail, span) : '';
+      return `<text x="${tx}" y="${y - (l2 ? 22 : 9)}" fill="${m.err ? P.err : P.ink}" font-size="12"
+          font-family="IBM Plex Sans,sans-serif">${l1}</text>` +
+        (l2 ? `<text x="${tx}" y="${y-8}" fill="${P.muted}" font-size="11"
+          font-family="IBM Plex Mono,monospace">${l2}</text>` : '');
+    };
+
+    if (m.from === m.to){
+      const x = xOf.get(m.from), w = 46, h = 17;
+      g.push(`<path d="M ${x+6} ${y-h} H ${x+w} V ${y} H ${x+13}" fill="none"
+          stroke="${c}" stroke-width="1.6"${dash}/>
+        <polygon points="${x+6},${y} ${x+15},${y-4.5} ${x+15},${y+4.5}" fill="${c}"/>`);
+      g.push(text(x + w + 10, COLW - w - 18));
+    } else {
+      const x0 = xOf.get(m.from), x1 = xOf.get(m.to);
+      const back = x1 - (x1 > x0 ? 1 : -1) * 10;
+      g.push(`<line x1="${x0}" y1="${y}" x2="${back}" y2="${y}" stroke="${c}" stroke-width="1.7"${dash}/>
+        <polygon points="${x1},${y} ${back},${y-5} ${back},${y+5}" fill="${c}"/>`);
+      g.push(text(Math.min(x0,x1) + 10, Math.abs(x1 - x0)));
+    }
+
+    g.push(`<g class="expand" data-id="${m._id}">
+      <circle cx="${width-30}" cy="${y}" r="10.5" fill="#0D1A25" fill-opacity="0.88"
+        stroke="${c}" stroke-width="1.2"/>
+      <text x="${width-30}" y="${y+4.5}" text-anchor="middle" font-size="13"
+        font-family="IBM Plex Sans,sans-serif" fill="${c}">\u22ef</text></g>`);
+    g.push('</g>');
+    b.push(g.join(''));
+  });
+
+  for (const p of ps){
+    if (p.samples.length < 2) continue;
+    const x = xOf.get(p.id); let prev = null;
+    for (const s of p.samples){
+      if (prev !== null && Math.abs(s.tokens - prev) < prev * .2){ prev = s.tokens; continue; }
+      const ny = yAt(s.t), txt = (p.ctxDerived ? '~ctx ' : 'ctx ') + fmt(s.tokens),
+            w = txt.length * 6.4 + 14;
+      b.push(`<rect x="${x+24}" y="${ny-9}" width="${w}" height="18" rx="2"
+          fill="#1A2B20" fill-opacity="0.96" stroke="#4C714F"/>
+        <text x="${x+31}" y="${ny+4}" fill="#A9D6A0" font-size="10.5"
+          font-family="IBM Plex Mono,monospace">${txt}</text>`);
+      prev = s.tokens;
+    }
+  }
+
+  for (const p of ps) b.push(participantSvg(p, xOf.get(p.id), footY, boxW));
+  b.push('</svg>');
+
+  return {head:head.join(''), body:b.join(''), width, bodyH, rows, ps};
+}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+let lastSig = '';
+function render(force){
+  const d = buildDiagram();
+  const hdr = document.getElementById('hdr'), body = document.getElementById('body');
+
+  if (!d){
+    hdr.innerHTML = '';
+    body.innerHTML = `<div class="empty">${messages.length
+      ? 'No messages match the current filter.' : 'Waiting for activity.'}</div>`;
+    document.getElementById('count').textContent = messages.length ? `0 of ${messages.length}` : '';
+    lastSig = 'empty';
+    return;
+  }
+
+  const sig = [d.rows.length, d.ps.length, d.rows.length ? d.rows[d.rows.length-1]._id : 0,
+               selected, scope, instanceScope, traceScope, query, errorsOnly, WINDOW, paused, viewMode, privacyMode].join('|');
+  if (sig !== lastSig || force){
+    lastSig = sig;
+    hdr.innerHTML = d.head;
+    body.innerHTML = d.body;
+    wire();
+    const box = document.getElementById('flat');
+    if (!paused) box.scrollTop = box.scrollHeight;
+  }
+  document.getElementById('count').textContent = `${d.rows.length} of ${messages.length} message${messages.length === 1 ? '' : 's'}`;
+  renderWaterfall(); renderEventDetail();
+}
+
+function wire(){
+  document.querySelectorAll('#flat .expand').forEach(g => g.onclick = ev => {
+    ev.stopPropagation();
+    openModal(messages.find(x => x._id === +g.dataset.id));
+  });
+  document.querySelectorAll('#flat .ms').forEach(g => g.onclick = () => {
+    const id = +g.dataset.id;
+    selected = selected === id ? null : id;
+    render(true); renderEventDetail();
+  });
+  document.querySelectorAll('#flat .lf').forEach(g => g.onclick = ev => {
+    ev.stopPropagation();
+    setScope(scope === 'n:' + g.dataset.id ? 'all' : 'n:' + g.dataset.id);
+  });
+}
+
+const setScope = v => { scope = v; syncScope(); render(true); renderSide(); };
+
+function renderWaterfall(){
+  const rows = visibleRows();
+  const wrap = document.getElementById('waterfall');
+  const summary = document.getElementById('wf-summary');
+  const ps = participantsFor(rows);
+  if (!rows.length || !ps.length){ wrap.innerHTML = '<div class="wf-empty">No execution activity yet.</div>'; summary.textContent = 'Waiting for spans'; return; }
+  const start = rows[0].t, end = Math.max(rows[rows.length-1].t, start + 1), span = end - start;
+  const activity = new Map(ps.map(p => [p.id, []]));
+  for (const p of ps){
+    for (const b of p.blocks){ if (b.t1 >= start && b.t0 <= end) activity.get(p.id).push({t0:Math.max(start,b.t0),t1:Math.min(end,b.t1)}); }
+  }
+  for (const m of rows){
+    const a = activity.get(m.from); if (a) a.push({t0:m.t,t1:Math.min(end,m.t+Math.max(80,span*.018))});
+  }
+  summary.textContent = `${dur(span)} total · ${rows.length} events`;
+  wrap.innerHTML = ps.map(p => {
+    const segs = activity.get(p.id)||[];
+    const total = segs.reduce((n,x)=>n+Math.max(0,x.t1-x.t0),0);
+    const bars = segs.map(x => { const left=((x.t0-start)/span)*100, width=Math.max(.7,((x.t1-x.t0)/span)*100); return `<span class="wf-bar" style="left:${left}%;width:${width}%;background:${nodeColor(p)}"></span>`; }).join('');
+    return `<div class="wf-row"><div class="wf-name"><span class="sw" style="display:inline-block;background:${nodeColor(p)};margin-right:7px"></span>${esc(p.label)}</div><div class="wf-duration">${dur(total)}</div><div class="wf-track">${bars}</div></div>`;
+  }).join('');
+}
+
+function renderEventDetail(){
+  const box = document.getElementById('event-detail');
+  const m = messages.find(x => x._id === selected);
+  if (!m){ box.innerHTML = '<div class="status">Select an interaction in the sequence diagram to inspect its metadata and payload.</div>'; return; }
+  const a=nodes.get(m.from), b=nodes.get(m.to), idx=Math.max(1,visibleRows().findIndex(x=>x._id===m._id)+1);
+  const payload = showContent ? redact(m.full||m.detail||'(no payload recorded)') : 'Payload content hidden';
+  const state = m.err ? 'Failed' : (Date.now()-m.t < 2200 ? 'Running' : 'Completed');
+  box.innerHTML = `<div class="detail-title"><span class="event-no">${idx}</span><div><b>${esc(m.label||m.type.replace('_',' '))}</b><div class="status">${esc(m.type.replace('_',' '))}</div></div><span class="status-pill">${state}</span></div>
+    <dl class="detail-grid"><dt>From</dt><dd>${esc(a?.label||m.from)}</dd><dt>To</dt><dd>${esc(b?.label||m.to)}</dd><dt>Time</dt><dd>${new Date(m.t).toLocaleTimeString('en-GB',{hour12:false,fractionalSecondDigits:3})}</dd><dt>Tokens</dt><dd>${fmt(m.tokens||0)}</dd><dt>Instance</dt><dd>${esc(m.instanceName||m.instanceKey||'local')}</dd><dt>Environment</dt><dd>${esc(m.environment||'—')}</dd><dt>Trace</dt><dd>${esc(traceOf(m))}</dd><dt>Session</dt><dd>${esc(m.session?String(m.session):'—')}</dd><dt>Phase</dt><dd>${esc(phaseOf(m))}</dd><dt>Status</dt><dd>${state}</dd></dl>
+    <h2 class="sec-t" style="margin-top:14px">Payload preview</h2><div class="payload-preview">${esc(payload.slice(0,1800))}</div>`;
+}
+
+function syncInstance(){
+  const sel=document.getElementById('instance');
+  const opts=['<option value="all">All instances</option>',...[...instances.values()]
+    .sort((a,b)=>a.name.localeCompare(b.name))
+    .map(x=>`<option value="${esc(x.id)}">${esc(x.name)}${x.environment?' · '+esc(x.environment):''}</option>`)];
+  const html=opts.join('');
+  if(sel.dataset.sig!==html){sel.innerHTML=html;sel.dataset.sig=html;}
+  sel.value=[...sel.options].some(o=>o.value===instanceScope)?instanceScope:'all';
+}
+
+function syncTrace(){
+  const sel=document.getElementById('trace');
+  const available=[...traces.values()].filter(t=>instanceScope==='all'||t.instanceId===instanceScope);
+  const opts=['<option value="all">All traces</option>',...available.sort((a,b)=>b.last-a.last).slice(0,50).map(t=>`<option value="${esc(t.id)}">${esc(t.traceId.slice(0,18))} · ${t.count} events${t.errors?' · '+t.errors+' failed':''}</option>`)];
+  const html=opts.join(''); if(sel.dataset.sig!==html){sel.innerHTML=html;sel.dataset.sig=html;}
+  if (![...sel.options].some(o=>o.value===traceScope)) traceScope='all';
+  sel.value=traceScope;
+  const instanceLabel=instanceScope==='all'?'All instances':(instances.get(instanceScope)?.name||instanceScope);
+  document.getElementById('trace-name').textContent=traceScope==='all'
+    ? instanceLabel : (traces.get(traceScope)?.traceId||traceScope).slice(0,24);
+}
+function renderTraceInsights(){
+  const rows=visibleRows(), summary=document.getElementById('trace-summary'), phases=document.getElementById('phases'), assurance=document.getElementById('assurance');
+  if(!rows.length){summary.innerHTML='<div class="status">No selected trace activity.</div>';phases.innerHTML='No phases yet.';assurance.innerHTML='No checks yet.';return;}
+  const total=Math.max(0,rows.at(-1).t-rows[0].t), agents=new Set(rows.flatMap(m=>[m.from,m.to]).filter(id=>nodes.get(id)?.kind==='agent'));
+  const tools=rows.filter(m=>m.type==='tool_call').length, retries=Math.max(0,tools-new Set(rows.filter(m=>m.type==='tool_call').map(m=>m.from+'>'+m.to+':'+m.label)).size), errors=rows.filter(m=>m.err).length;
+  const tokens=rows.reduce((n,m)=>n+(m.tokens||0),0);
+  summary.innerHTML=[[dur(total),'Duration'],[agents.size,'Agents'],[tools,'Tool calls'],[fmt(tokens),'Tokens'],[retries,'Retries'],[errors,'Failures']].map(([v,k])=>`<div class="summary-card"><b>${v}</b><span>${k}</span></div>`).join('');
+  const groups=new Map(); rows.forEach(m=>{const p=phaseOf(m),g=groups.get(p)||{n:0,err:0};g.n++;if(m.err)g.err++;groups.set(p,g)}); const max=Math.max(...[...groups.values()].map(g=>g.n));
+  phases.innerHTML=[...groups].map(([p,g])=>`<div class="phase"><div class="phase-h"><span>${esc(p)}</span><span>${g.n}${g.err?' · '+g.err+' failed':''}</span></div><div class="phase-bar"><i style="width:${g.n/max*100}%;background:${g.err?'var(--c-loss)':'var(--c-agent)'}"></i></div></div>`).join('');
+  const hasInbound=rows.some(m=>['inbound','prompt'].includes(m.type)), hasReply=rows.some(m=>m.type==='reply'), unknown=rows.filter(m=>m.type==='tool_call' && /unknown|exec/i.test(m.label||'')), loops=[...new Set(rows.filter(m=>m.type==='tool_call').map(m=>m.from+'>'+m.to))].filter(k=>rows.filter(m=>m.type==='tool_call'&&(m.from+'>'+m.to)===k).length>1).length;
+  const checks=[['Start event',hasInbound?'Observed':'Not observed',hasInbound?'ok':'warn'],['Completion response',hasReply?'Observed':'Not observed',hasReply?'ok':'warn'],['Failed interactions',errors?errors+' detected':'None',''+(errors?'bad':'ok')],['Unexpected tools',unknown.length?unknown.length+' detected':'None',unknown.length?'bad':'ok'],['Repeated loops',loops?loops+' detected':'None',loops?'warn':'ok']];
+  assurance.innerHTML=checks.map(([a,b,c])=>`<div class="check ${c}"><span>${a}</span><strong>${b}</strong></div>`).join('');
+}
+
+/* ============================================================
+   SIDEBAR
+   ============================================================ */
+function renderSide(){
+  renderTraceInsights();
+  const st = stats || {};
+  const line = (ok, warn, text) => `<div><i class="${ok ? 'on' : warn ? 'warn' : ''}"></i><span>${text}</span></div>`;
+  const bits = [
+    line(st.log > 0, false, `Log stream &mdash; ${fmt(st.log||0)} records`),
+    line(st.otlp > 0, st.otlp === 0 && !!(st.log || st.transcript), `OTLP spans &mdash; ${fmt(st.otlp||0)}`),
+    line(st.recordsParsed > 0, st.transcript > 0 && !st.recordsParsed,
+      `Transcripts &mdash; ${fmt(st.recordsParsed||0)} parsed of ${fmt(st.transcript||0)}`)
+  ];
+  const derived = [...nodes.values()].some(n => n.ctxDerived);
+  if (sawCtx)
+    bits.push(line(true, false, derived
+      ? 'Context &mdash; estimated from model prompt tokens'
+      : 'Context &mdash; measured from <code>context.assembled</code>'));
+  else if (firstEventAt && Date.now() - firstEventAt > 20000)
+    bits.push(line(false, true, 'No context data yet &mdash; needs model usage or <code>context.assembled</code> spans'));
+  document.getElementById('status').innerHTML = bits.join('');
+
+  const card = (n, metrics) => `<div class="card ${scope === 'n:'+n.id ? 'sel':''}" data-id="${esc(n.id)}">
+    <div class="card-h"><span class="sw" style="background:${nodeColor(n)}"></span>
+      <b>${esc(n.label)}</b><em>${n.kind}</em></div>
+    <div class="metrics">${metrics}</div></div>`;
+  const kv = (k, v, bad) => `<div><dt>${k}</dt><dd class="${bad?'bad':''}">${v}</dd></div>`;
+
+  const agents = [...nodes.values()].filter(n => n.kind === 'agent' || n.kind === 'channel')
+    .sort((a, b) => b.lastSeen - a.lastSeen);
+  document.getElementById('agents').innerHTML = agents.map(n => {
+    const u = n.usage;
+    return card(n, kv('in', fmt(u.input)) + kv('out', fmt(u.output)) +
+      kv('cached', fmt(u.cacheRead)) + kv('calls', u.calls) +
+      (n.tokens ? kv('ctx', (n.ctxDerived ? '~' : '') + fmt(n.tokens)) : '') +
+      (u.calls ? kv('avg', dur(Math.round(u.ms/u.calls))) : ''));
+  }).join('') || '<p class="status">No agents yet.</p>';
+
+  const tools = [...nodes.values()].filter(n => (n.kind === 'tool' || n.kind === 'model') && (n.calls || n.errors))
+    .sort((a, b) => (b.errors - a.errors) || (b.calls - a.calls));
+  document.getElementById('tools').innerHTML = tools.map(n =>
+    card(n, kv('calls', n.calls) + kv('errors', n.errors, n.errors > 0))
+  ).join('') || '<p class="status">No tool calls yet.</p>';
+
+  document.querySelectorAll('.card').forEach(c => c.onclick = () =>
+    setScope(scope === 'n:' + c.dataset.id ? 'all' : 'n:' + c.dataset.id));
+}
+
+function syncScope(){
+  const sel = document.getElementById('scope');
+  const agents = [...nodes.values()].filter(n => n.kind === 'agent');
+  const opts = ['<option value="all">All activity</option>'];
+  if (agents.length) opts.push('<optgroup label="Agent">' +
+    agents.map(n => `<option value="n:${esc(n.id)}">${esc(n.label)}</option>`).join('') + '</optgroup>');
+  if (sessions.size) opts.push('<optgroup label="Session">' +
+    [...sessions.entries()].sort((a,b) => b[1]-a[1]).slice(0, 30)
+      .map(([id, c]) => `<option value="s:${esc(id)}">${esc(String(id).slice(0,20))} (${c})</option>`).join('') +
+    '</optgroup>');
+  const next = opts.join('');
+  if (sel.dataset.sig !== next){ sel.innerHTML = next; sel.dataset.sig = next; }
+  sel.value = [...sel.options].some(o => o.value === scope) ? scope : 'all';
+}
+
+/* ============================================================
+   MODAL
+   ============================================================ */
+function openModal(m){
+  if (!m) return;
+  const a = nodes.get(m.from), b = nodes.get(m.to);
+  document.getElementById('m-type').textContent = (m.err ? 'failed ' : '') + m.type.replace('_',' ');
+
+  const meta = [`<b>${esc(a?a.label:m.from)}</b> \u2192 <b>${esc(b?b.label:m.to)}</b>`,
+                new Date(m.t).toLocaleTimeString('en-GB', {hour12:false})];
+  if (m.tokens) meta.push(fmt(m.tokens) + ' tokens');
+  if (m.session) meta.push('session ' + esc(String(m.session).slice(0,18)));
+  if (m.instanceName || m.instanceKey) meta.push('instance ' + esc(m.instanceName || m.instanceKey));
+  document.getElementById('m-meta').innerHTML = meta.join(' &middot; ');
+
+  let text = redact(m.full || m.detail || '(no payload recorded)');
+  try { const t = text.trim();
+    if (t.startsWith('{') || t.startsWith('[')) text = JSON.stringify(JSON.parse(t), null, 2);
+  } catch {}
+
+  document.getElementById('m-body').textContent =
+    showContent ? text : 'Content hidden. Press Content to show payloads.';
+  document.getElementById('m-note').textContent =
+    (text.length >= 15900 ? 'truncated \u00b7 ' : '') + text.length.toLocaleString('en-US') + ' chars';
+  const el = document.getElementById('modal');
+  el.dataset.text = showContent ? text : '';
+  el.classList.add('on');
+}
+const closeModal = () => document.getElementById('modal').classList.remove('on');
+document.getElementById('m-close').onclick = closeModal;
+document.getElementById('modal').onclick = e => { if (e.target.id === 'modal') closeModal(); };
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') closeModal();
+  if (e.key === '/' && e.target.tagName !== 'INPUT'){ e.preventDefault(); document.getElementById('q').focus(); }
+});
+document.getElementById('m-copy').onclick = async () => {
+  const btn = document.getElementById('m-copy');
+  try { await navigator.clipboard.writeText(document.getElementById('modal').dataset.text || '');
+        btn.textContent = 'Copied'; } catch { btn.textContent = 'Blocked'; }
+  setTimeout(() => btn.textContent = 'Copy', 1200);
+};
+
+/* ============================================================
+   CONTROLS
+   ============================================================ */
+document.getElementById('instance').onchange = e => {
+  instanceScope=e.target.value;
+  traceScope='all';
+  selected=null;
+  syncTrace();
+  render(true);
+  renderSide();
+};
+document.getElementById('trace').onchange = e => { traceScope=e.target.value; selected=null; render(true); syncTrace(); renderSide(); };
+document.getElementById('scope').onchange = e => setScope(e.target.value);
+document.getElementById('q').oninput = e => { query = e.target.value.trim(); render(true); };
+const errBtn = document.getElementById('errs');
+errBtn.onclick = () => { errorsOnly = !errorsOnly; errBtn.classList.toggle('on', errorsOnly); render(true); };
+
+const winBtns = ['w30','w120','w600'].map(id => document.getElementById(id));
+const setWindow = (ms, btn) => { WINDOW = ms; winBtns.forEach(b => b.classList.remove('on'));
+  btn.classList.add('on'); render(true); };
+document.getElementById('w30').onclick  = e => setWindow(30000, e.target);
+document.getElementById('w120').onclick = e => setWindow(120000, e.target);
+document.getElementById('w600').onclick = e => setWindow(600000, e.target);
+
+const pauseBtn = document.getElementById('pause');
+pauseBtn.onclick = () => {
+  paused = !paused; if (paused) pausedAt = Date.now();
+  pauseBtn.textContent = paused ? 'Live' : 'Pause';
+  pauseBtn.classList.toggle('on', paused);
+  render(true);
+};
+document.getElementById('view').onchange=e=>{viewMode=e.target.value;render(true);renderSide();};
+document.getElementById('privacy').onchange=e=>{privacyMode=e.target.value;renderEventDetail();};
+const contentBtn = document.getElementById('content');
+contentBtn.onclick = () => {
+  showContent = !showContent;
+  contentBtn.classList.toggle('on', showContent);
+  renderEventDetail();
+};
+
+document.getElementById('export').onclick = () => {
+  const d = buildDiagram();
+  if (!d) return;
+  const strip = s => s.replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+  const h = HDR_H + d.bodyH;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${d.width}" height="${h}" viewBox="0 0 ${d.width} ${h}">
+    <rect width="100%" height="100%" fill="${P.paper}"/>
+    <g transform="translate(0,${HDR_H})">${strip(d.body)}</g>
+    <rect width="100%" height="${HDR_H}" fill="${P.paper}"/>
+    ${strip(d.head)}</svg>`;
+  const url = URL.createObjectURL(new Blob([svg], {type:'image/svg+xml'}));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'openclaw-sequence-' + new Date().toISOString().slice(0,19).replace(/[:T]/g,'-') + '.svg';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+};
+
+/* ============================================================
+   STREAM + LOOP
+   ============================================================ */
+const dot = document.getElementById('dot'), connlabel = document.getElementById('connlabel');
+(function connect(){
+  const es = new EventSource('/events');
+  es.onopen  = () => { dot.classList.add('on'); connlabel.textContent = 'live'; };
+  es.onerror = () => { dot.classList.remove('on'); connlabel.textContent = 'reconnecting'; };
+  es.onmessage = m => {
+    let e; try { e = JSON.parse(m.data); } catch { return; }
+    if (e.k === 'hello') {
+      rememberInstance(e);
+      const privacy=document.getElementById('privacy');
+      const allowed=e.payloadVisibility==='full'
+        ? ['metadata','redacted','full']
+        : e.payloadVisibility==='redacted' ? ['metadata','redacted'] : ['metadata'];
+      [...privacy.options].forEach(o=>o.disabled=!allowed.includes(o.value));
+      if(!allowed.includes(privacyMode)){
+        privacyMode=e.payloadVisibility;
+        privacy.value=privacyMode;
+      }
+    } else onEvent(e);
+  };
+})();
+
+async function pollStats(){
+  try {
+    const [a, b] = await Promise.all([
+      fetch('/stats').then(r => r.json()),
+      fetch('/shape').then(r => r.json()).catch(() => ({}))]);
+    stats = {...a, recordsParsed:b.recordsParsed || 0};
+    const set = (id, ok) => document.getElementById(id).classList.toggle('live', !!ok);
+    set('b-log', stats.log > 0);
+    set('b-otlp', stats.otlp > 0);
+    set('b-txt', stats.recordsParsed > 0);
+  } catch {}
+}
+pollStats(); setInterval(pollStats, 5000);
+
+function prune(){
+  const cut = nowT - WINDOW * 1.15 - 60000;
+  while (messages.length && messages[0].t < cut) messages.shift();
+  for (const [id, n] of [...nodes]){
+    n.samples = n.samples.filter(s => s.t >= cut);
+    n.blocks  = n.blocks.filter(b => b.t1 >= cut);
+    if (n.block && n.block.t1 < cut) n.block = null;
+    if (n.lastSeen < cut && !n.samples.length && !n.blocks.length &&
+        !messages.some(m => m.from === id || m.to === id)) nodes.delete(id);
+  }
+}
+
+let lastPrune = 0;
+setInterval(() => {
+  nowT = paused ? pausedAt : Date.now();
+  const t = Date.now();
+  if (t - lastPrune > 5000){ prune(); lastPrune = t; }
+  render(); syncScope(); syncInstance(); syncTrace(); renderSide(); renderWaterfall(); renderEventDetail();
+}, 500);
+
+render(); syncScope(); syncInstance(); syncTrace(); renderSide();
+</script>

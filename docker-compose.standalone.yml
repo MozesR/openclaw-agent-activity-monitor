@@ -1,0 +1,49 @@
+name: openclaw-observability-standalone
+
+services:
+  observability:
+    build:
+      context: .
+    image: openclaw-live-observability:1.1.0
+    restart: unless-stopped
+    ports:
+      - "${UI_BIND_ADDRESS:-127.0.0.1}:${UI_PORT:-7788}:7788"
+      - "${OTLP_BIND_ADDRESS:-127.0.0.1}:${OTLP_PORT:-4318}:4318"
+    environment:
+      UI_HOST: 0.0.0.0
+      UI_PORT: 7788
+      OTLP_HOST: 0.0.0.0
+      OTLP_PORT: 4318
+      INSTANCE_ID: ${INSTANCE_ID:-openclaw-local}
+      INSTANCE_NAME: ${INSTANCE_NAME:-Local OpenClaw}
+      INSTANCE_ENVIRONMENT: ${INSTANCE_ENVIRONMENT:-development}
+      HISTORY_FILE: /data/openclaw-history.jsonl
+      HISTORY_MAX: ${HISTORY_MAX:-20000}
+      HISTORY_MAX_BYTES: ${HISTORY_MAX_BYTES:-52428800}
+      PAYLOAD_VISIBILITY: ${PAYLOAD_VISIBILITY:-redacted}
+      MAX_REQUEST_BYTES: ${MAX_REQUEST_BYTES:-4194304}
+      RATE_LIMIT_REQUESTS: ${RATE_LIMIT_REQUESTS:-120}
+      RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-60000}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      OPENCLAW_LOGS_ENABLED: "false"
+      TRANSCRIPTS_ENABLED: ${TRANSCRIPTS_ENABLED:-true}
+      TRANSCRIPT_PATHS: /openclaw-data
+    volumes:
+      - ${OPENCLAW_DATA_DIR:-./openclaw-data}:/openclaw-data:ro
+      - observability-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "-", "http://127.0.0.1:7788/ready"]
+      interval: 15s
+      timeout: 3s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  observability-data:

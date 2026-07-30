@@ -1,0 +1,21 @@
+# Local configuration and telemetry
+.env
+.env.backup.*
+.openclaw-live-history.jsonl
+openclaw-history.jsonl
+data/
+*.log
+*.pid
+
+# Dependencies and generated outputs
+node_modules/
+coverage/
+dist/
+build/
+*.zip
+
+# Editor and operating-system files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
