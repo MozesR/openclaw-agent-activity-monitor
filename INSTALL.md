@@ -1,6 +1,6 @@
 # Guided installation
 
-The installation package supports four deployment preferences.
+The installation package supports five deployment preferences.
 
 | Preference | Choose this when | What the installer configures |
 |---|---|---|
@@ -9,6 +9,12 @@ The installation package supports four deployment preferences.
 | Docker standalone | OpenClaw runs on the host and the dashboard runs in Docker | Loopback-published ports, read-only transcript mount, persistent Docker history |
 | Docker sidecar | OpenClaw and the dashboard run in the same Compose stack | Private internal OTLP, shared read-only OpenClaw volume |
 | Central receiver | Several OpenClaw instances send telemetry to one dashboard | Network listeners, multi-instance identity, central-mode security warning |
+
+## Example interface
+
+![OpenClaw Agent Activity Monitor example with live sequence and waterfall views](docs/images/activity-monitor-example.png)
+
+After installation, the dashboard displays live interactions between users, agents, tools, models, and services. Select an arrow to inspect its event metadata, trace identity, timing, phase, status, and permitted payload details.
 
 ## macOS
 

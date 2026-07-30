@@ -4,6 +4,12 @@ OpenClaw Live Observability is a standalone, dependency-free Node.js service tha
 
 The dashboard can run beside one local OpenClaw, as a Docker sidecar, or as a shared receiver for multiple OpenClaw instances.
 
+## Activity monitor example
+
+![OpenClaw Agent Activity Monitor showing a live sequence diagram, trace summary, assurance checks, and execution waterfall](docs/images/activity-monitor-example.png)
+
+The live dashboard keeps agent and tool lanes fixed while activity is appended in real time. The synchronized waterfall, trace summary, process phases, assurance checks, and connection status make it possible to inspect both message flow and execution timing.
+
 ## Guided installer
 
 For the easiest setup, run the installer and choose the situation that matches your OpenClaw deployment:
